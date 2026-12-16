@@ -1,0 +1,36 @@
+# Verilator & Simulation Outputs
+obj_dir/
+*.vcd
+*.fst
+*.ghw
+sim/build/
+
+# Synthesis & Physical Design Artifacts
+build/
+synth/build/
+*.json
+*.dot
+*.rpt
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# Bare-Metal RISC-V Binaries & Build Outputs
+*.elf
+*.bin
+*.hex
+*.o
+*.d
+*.a
+*.map
+*.dump
+
+# OS / Editor
+.DS_Store
+*.swp
+*~

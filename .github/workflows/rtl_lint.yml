@@ -1,0 +1,26 @@
+name: RTL Lint
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+jobs:
+  verilator-lint:
+    name: Verilator Strict Lint (-Wall)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Verilator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y verilator
+
+      - name: Run Verilator RTL Lint
+        run: verilator --lint-only -Wall rtl/*.sv
