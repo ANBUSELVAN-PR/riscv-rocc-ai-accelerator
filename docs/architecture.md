@@ -22,7 +22,7 @@
 |  +---------------------------------+    +--------------------------------+  |
 |  |       Master Control FSM        |    |   Configuration Registers      |  |
 |  | IDLE -> DMA_REQ/WAIT ->         |<-->| k_len, relu_en, clear_acc,     |  |
-|  | EXEC_FETCH/MAC -> POST -> RESP  |    | quant_shift[4:0], bias[31:0]   |  |
+|  | EXEC_FETCH/MAC -> POST -> RESP  |    | quant_shift[4:0], sext(bias16) |  |
 |  +---------+-------------+---------+    +--------------------------------+  |
 |            |             |                                                  |
 |            v             v                                                  |
@@ -80,6 +80,11 @@ All custom instructions use the standard RISC-V **R-type `custom-0` opcode (`0x0
 | **`LD_A`** | `0x02` | `3'b011` (`3`) | `mem_addr[31:0]` (word-aligned base byte address) | `[23:16]` `a_spad_addr`<br>`[15:0]` `num_words` | `x0` | Streams `num_words` 32-bit packed activation words (`4x INT8/word`) from memory into `A_BANK`. |
 | **`EXEC`** | `0x03` | `3'b011` (`3`) | `[23:16]` `w_spad_base`<br>`[7:0]` `a_spad_base` | `[7:0]` `k_len` override (`0` uses `CFG.k_len`) | `x0` | Streams $K$ pairs from `W_BANK`/`A_BANK` into `mac_array_4x4`, then runs 4-cycle `post_process` into `out_buf`. |
 | **`READ`** | `0x04` | `3'b110` (`6`) | `[1:0]` `out_row_idx` (`0..3`) | `x0` | `C[row][3:0]` | Returns 4 packed INT8 outputs for row `out_row_idx` from `out_buf` via `resp_data`. |
+
+**Interface Freeze Notes (Sprint 1):**
+- `CFG.bias_i16` (`rs2[31:16]`) is sign-extended to 32-bit `cfg_bias_q[31:0]` (`sext(bias16)`) when latched; `k_len == 0` is clamped to `1`.
+- `cmd_funct3` (`{xd, xs1, xs2}`) is handled by the host core decode and tied to `_unused_ok` in `rocc_ai_accel.sv` (not runtime-checked in RTL).
+- `LD_W` and `LD_A` treat `num_words == 0` as a safe 1-cycle no-op in `ST_IDLE`.
 
 ---
 
