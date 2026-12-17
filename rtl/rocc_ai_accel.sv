@@ -58,6 +58,10 @@ module rocc_ai_accel #(
     localparam logic [6:0] FUNCT7_EXEC = 7'h03;
     localparam logic [6:0] FUNCT7_READ = 7'h04;
 
+    // RoCC funct3 = {xd[2], xs1[1], xs2[0]}
+    localparam logic [2:0] FUNCT3_XS1_XS2 = 3'b011; // CFG, LD_W, LD_A, EXEC
+    localparam logic [2:0] FUNCT3_XD_XS1  = 3'b110; // READ
+
     typedef enum logic [2:0] {
         ST_IDLE       = 3'd0,
         ST_DMA_REQ    = 3'd1,
@@ -120,7 +124,7 @@ module rocc_ai_accel #(
 
     // Keep unused RoCC metadata inputs clean under -Wall
     logic _unused_ok;
-    assign _unused_ok = &{1'b0, cmd_funct3, cmd_rs1_idx, cmd_rs2_idx, mac_valid_unused};
+    assign _unused_ok = &{1'b0, cmd_rs1_idx, cmd_rs2_idx, mac_valid_unused};
 
     // -------------------------------------------------------------------------
     // Submodule Instantiations
@@ -223,15 +227,19 @@ module rocc_ai_accel #(
                         end
                         FUNCT7_LD_W,
                         FUNCT7_LD_A: begin
-                            if (cmd_rs2_data[15:0] != 16'd0) begin
+                            if ((cmd_funct3 == FUNCT3_XS1_XS2) && (cmd_rs2_data[15:0] != 16'd0)) begin
                                 state_d = ST_DMA_REQ;
                             end
                         end
                         FUNCT7_EXEC: begin
-                            state_d = ST_EXEC_FETCH;
+                            if (cmd_funct3 == FUNCT3_XS1_XS2) begin
+                                state_d = ST_EXEC_FETCH;
+                            end
                         end
                         FUNCT7_READ: begin
-                            state_d = ST_RESP;
+                            if (cmd_funct3 == FUNCT3_XD_XS1) begin
+                                state_d = ST_RESP;
+                            end
                         end
                         default: begin
                             state_d = ST_IDLE;
@@ -344,33 +352,41 @@ module rocc_ai_accel #(
                     if (cmd_valid) begin
                         case (cmd_funct7)
                             FUNCT7_CFG: begin
-                                cfg_k_len_q     <= (cmd_rs1_data[7:0] != 8'd0) ? cmd_rs1_data[7:0] : 8'd1;
-                                cfg_relu_en_q   <= cmd_rs1_data[8];
-                                cfg_clear_acc_q <= cmd_rs1_data[9];
-                                cfg_shift_q     <= cmd_rs2_data[4:0];
-                                cfg_bias_q      <= {{(ACC_W - 16){cmd_rs2_data[31]}}, cmd_rs2_data[31:16]};
+                                if (cmd_funct3 == FUNCT3_XS1_XS2) begin
+                                    cfg_k_len_q     <= (cmd_rs1_data[7:0] != 8'd0) ? cmd_rs1_data[7:0] : 8'd1;
+                                    cfg_relu_en_q   <= cmd_rs1_data[8];
+                                    cfg_clear_acc_q <= cmd_rs1_data[9];
+                                    cfg_shift_q     <= cmd_rs2_data[4:0];
+                                    cfg_bias_q      <= {{(ACC_W - 16){cmd_rs2_data[31]}}, cmd_rs2_data[31:16]};
+                                end
                             end
 
                             FUNCT7_LD_W,
                             FUNCT7_LD_A: begin
-                                dma_mem_addr_q  <= cmd_rs1_data;
-                                dma_spad_addr_q <= cmd_rs2_data[16 +: SPAD_ADDR_W];
-                                dma_words_rem_q <= cmd_rs2_data[15:0];
-                                dma_is_weight_q <= (cmd_funct7 == FUNCT7_LD_W);
+                                if ((cmd_funct3 == FUNCT3_XS1_XS2) && (cmd_rs2_data[15:0] != 16'd0)) begin
+                                    dma_mem_addr_q  <= cmd_rs1_data;
+                                    dma_spad_addr_q <= cmd_rs2_data[16 +: SPAD_ADDR_W];
+                                    dma_words_rem_q <= cmd_rs2_data[15:0];
+                                    dma_is_weight_q <= (cmd_funct7 == FUNCT7_LD_W);
+                                end
                             end
 
                             FUNCT7_EXEC: begin
-                                exec_w_ptr_q      <= cmd_rs1_data[16 +: SPAD_ADDR_W];
-                                exec_a_ptr_q      <= cmd_rs1_data[0 +: SPAD_ADDR_W];
-                                exec_k_rem_q      <= (cmd_rs2_data[7:0] != 8'd0) ? cmd_rs2_data[7:0] : cfg_k_len_q;
-                                mac_clr_pending_q <= cfg_clear_acc_q;
-                                post_row_idx_q    <= 2'd0;
-                                post_cap_idx_q    <= 2'd0;
+                                if (cmd_funct3 == FUNCT3_XS1_XS2) begin
+                                    exec_w_ptr_q      <= cmd_rs1_data[16 +: SPAD_ADDR_W];
+                                    exec_a_ptr_q      <= cmd_rs1_data[0 +: SPAD_ADDR_W];
+                                    exec_k_rem_q      <= (cmd_rs2_data[7:0] != 8'd0) ? cmd_rs2_data[7:0] : cfg_k_len_q;
+                                    mac_clr_pending_q <= cfg_clear_acc_q;
+                                    post_row_idx_q    <= 2'd0;
+                                    post_cap_idx_q    <= 2'd0;
+                                end
                             end
 
                             FUNCT7_READ: begin
-                                resp_rd_q   <= cmd_rd_idx;
-                                resp_data_q <= out_buf_q[cmd_rs1_data[1:0]];
+                                if (cmd_funct3 == FUNCT3_XD_XS1) begin
+                                    resp_rd_q   <= cmd_rd_idx;
+                                    resp_data_q <= out_buf_q[cmd_rs1_data[1:0]];
+                                end
                             end
 
                             default: begin

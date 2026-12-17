@@ -39,7 +39,7 @@ module post_process #(
             logic signed [OUT_W-1:0] clamped;
 
             assign lane_acc   = $signed(acc_vec_i[i*ACC_W +: ACC_W]);
-            assign sum_biased = {lane_acc[ACC_W-1], lane_acc} + {bias_i[ACC_W-1], bias_i};
+            assign sum_biased = $signed({lane_acc[ACC_W-1], lane_acc}) + $signed({bias_i[ACC_W-1], bias_i});
             assign shifted    = sum_biased >>> shift_i;
             assign activated  = (relu_en_i && shifted[ACC_W]) ? '0 : shifted;
 
