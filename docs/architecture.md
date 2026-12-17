@@ -83,7 +83,7 @@ All custom instructions use the standard RISC-V **R-type `custom-0` opcode (`0x0
 
 **Interface Freeze Notes (Sprint 1):**
 - `CFG.bias_i16` (`rs2[31:16]`) is sign-extended to 32-bit `cfg_bias_q[31:0]` (`sext(bias16)`) when latched; `k_len == 0` is clamped to `1`.
-- `cmd_funct3` (`{xd, xs1, xs2}`) is handled by the host core decode and tied to `_unused_ok` in `rocc_ai_accel.sv` (not runtime-checked in RTL).
+- `cmd_funct3` (`{xd, xs1, xs2}`) is validated at runtime in `rocc_ai_accel.sv` (`3'b011` for `CFG`/`LD_W`/`LD_A`/`EXEC`; `3'b110` for `READ`); `custom-0` opcode (`0x0B`) filtering occurs in the upstream host core decode.
 - `LD_W` and `LD_A` treat `num_words == 0` as a safe 1-cycle no-op in `ST_IDLE`.
 
 ---
