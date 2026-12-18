@@ -196,8 +196,31 @@ public:
 
     uint64_t cycles() const { return cycle_; }
 
-private:
+    // Raw command drive (for negative / edge-case contract tests)
+    void drive_cmd(uint8_t funct7, uint8_t funct3,
+                   uint32_t rs1_data, uint32_t rs2_data) {
+        dut_->cmd_valid    = 1;
+        dut_->cmd_funct7   = funct7;
+        dut_->cmd_funct3   = funct3;
+        dut_->cmd_rs1_idx  = 1;
+        dut_->cmd_rs2_idx  = 2;
+        dut_->cmd_rd_idx   = 0;
+        dut_->cmd_rs1_data = rs1_data;
+        dut_->cmd_rs2_data = rs2_data;
+    }
+
+    void drop_cmd() {
+        dut_->cmd_valid = 0;
+    }
+
+    bool is_busy() const { return dut_->busy != 0; }
+    bool is_resp_valid() const { return dut_->resp_valid != 0; }
+    bool is_mem_req_valid() const { return dut_->mem_req_valid != 0; }
+
+
+public:
     Vrocc_ai_accel* dut_;
+private:
     VerilatedVcdC*  tfp_;
     std::vector<uint32_t> mem_;
     uint64_t cycle_;
@@ -313,12 +336,153 @@ int main(int argc, char** argv) {
         }
     }
 
+
+    // -------------------------------------------------------------------------
+    // Test 3: Negative funct3 - malformed funct3 should be rejected
+    // -------------------------------------------------------------------------
+    std::cout << "\n[TEST 3] Malformed funct3 (CFG funct3=0x6)...\n";
+    tb.reset();
+    
+    tb.dut_->cmd_valid    = 1;
+    tb.dut_->cmd_funct7   = FUNCT7_CFG;
+    tb.dut_->cmd_funct3   = 0x6;
+    tb.dut_->cmd_rs1_idx  = 1;
+    tb.dut_->cmd_rs2_idx  = 2;
+    tb.dut_->cmd_rs1_data = 0x00000404;
+    tb.dut_->cmd_rs2_data = 0x00040001;
+    tb.tick();
+    tb.dut_->cmd_valid = 0;
+    
+    for (int i = 0; i < 10; ++i) tb.tick();
+    
+    if (tb.dut_->busy || tb.dut_->resp_valid) {
+        std::cerr << "[FAIL][Test 3] DUT should stay idle for malformed funct3 (busy=" 
+                  << tb.dut_->busy << ", resp_valid=" << tb.dut_->resp_valid << ")\n";
+        ++errors;
+    } else {
+        std::cout << "[PASS][Test 3] DUT correctly stayed idle for malformed funct3\n";
+    }
+
+    // -------------------------------------------------------------------------
+    // Test 4: LD_W/LD_A num_words=0 safe no-op
+    // -------------------------------------------------------------------------
+    std::cout << "\n[TEST 4] LD_W num_words=0 (no-op)...\n";
+    tb.reset();
+    
+    tb.dut_->cmd_valid    = 1;
+    tb.dut_->cmd_funct7   = FUNCT7_LD_W;
+    tb.dut_->cmd_funct3   = 0x3;
+    tb.dut_->cmd_rs1_idx  = 1;
+    tb.dut_->cmd_rs2_idx  = 2;
+    tb.dut_->cmd_rs1_data = 0x0000;
+    tb.dut_->cmd_rs2_data = (0 << 16) | 0;
+    tb.tick();
+    tb.dut_->cmd_valid = 0;
+    
+    for (int i = 0; i < 10; ++i) tb.tick();
+    
+    if (tb.dut_->busy || tb.dut_->mem_req_valid) {
+        std::cerr << "[FAIL][Test 4] DUT should stay idle for LD_W num_words=0 (busy=" 
+                  << tb.dut_->busy << ", mem_req_valid=" << tb.dut_->mem_req_valid << ")\n";
+        ++errors;
+    } else {
+        std::cout << "[PASS][Test 4] DUT correctly stayed idle for LD_W num_words=0\n";
+    }
+
+    // -------------------------------------------------------------------------
+    // Test 5: LD_A num_words=0 safe no-op
+    // -------------------------------------------------------------------------
+    std::cout << "\n[TEST 5] LD_A num_words=0 (no-op)...\n";
+    tb.reset();
+    
+    tb.dut_->cmd_valid    = 1;
+    tb.dut_->cmd_funct7   = FUNCT7_LD_A;
+    tb.dut_->cmd_funct3   = 0x3;
+    tb.dut_->cmd_rs1_idx  = 1;
+    tb.dut_->cmd_rs2_idx  = 2;
+    tb.dut_->cmd_rs1_data = 0x0100;
+    tb.dut_->cmd_rs2_data = (0 << 16) | 0;
+    tb.tick();
+    tb.dut_->cmd_valid = 0;
+    
+    for (int i = 0; i < 10; ++i) tb.tick();
+    
+    if (tb.dut_->busy || tb.dut_->mem_req_valid) {
+        std::cerr << "[FAIL][Test 5] DUT should stay idle for LD_A num_words=0 (busy=" 
+                  << tb.dut_->busy << ", mem_req_valid=" << tb.dut_->mem_req_valid << ")\n";
+        ++errors;
+    } else {
+        std::cout << "[PASS][Test 5] DUT correctly stayed idle for LD_A num_words=0\n";
+    }
+
+    // -------------------------------------------------------------------------
+    // Test 6: CFG k_len=0 clamp to 1
+    // -------------------------------------------------------------------------
+    std::cout << "\n[TEST 6] CFG k_len=0 clamp to 1...\n";
+    tb.reset();
+    
+    tb.dut_->cmd_valid    = 1;
+    tb.dut_->cmd_funct7   = FUNCT7_CFG;
+    tb.dut_->cmd_funct3   = 0x3;
+    tb.dut_->cmd_rs1_idx  = 1;
+    tb.dut_->cmd_rs2_idx  = 2;
+    tb.dut_->cmd_rs1_data = 0x00000200;  // k_len=0, relu=0, clear_acc=1
+    tb.dut_->cmd_rs2_data = 0x00000000;  // shift=0, bias=0
+    tb.tick();
+    tb.dut_->cmd_valid = 0;
+    
+    for (int i = 0; i < 5; ++i) tb.tick();
+    
+    tb.write_mem_word(0x0000, pack_i8x4(1, 0, 0, 0));
+    tb.write_mem_word(0x0100, pack_i8x4(1, 0, 0, 0));
+
+    tb.dut_->cmd_valid    = 1;
+    tb.dut_->cmd_funct7   = FUNCT7_LD_W;
+    tb.dut_->cmd_funct3   = 0x3;
+    tb.dut_->cmd_rs1_idx  = 1;
+    tb.dut_->cmd_rs2_idx  = 2;
+    tb.dut_->cmd_rs1_data = 0x0000;
+    tb.dut_->cmd_rs2_data = (0 << 16) | 1;
+    tb.tick();
+    tb.dut_->cmd_valid = 0;
+    tb.wait_idle();
+    
+    tb.dut_->cmd_valid    = 1;
+    tb.dut_->cmd_funct7   = FUNCT7_LD_A;
+    tb.dut_->cmd_funct3   = 0x3;
+    tb.dut_->cmd_rs1_idx  = 1;
+    tb.dut_->cmd_rs2_idx  = 2;
+    tb.dut_->cmd_rs1_data = 0x0100;
+    tb.dut_->cmd_rs2_data = (0 << 16) | 1;
+    tb.tick();
+    tb.dut_->cmd_valid = 0;
+    tb.wait_idle();
+    
+    tb.dut_->cmd_valid    = 1;
+    tb.dut_->cmd_funct7   = FUNCT7_EXEC;
+    tb.dut_->cmd_funct3   = 0x3;
+    tb.dut_->cmd_rs1_idx  = 1;
+    tb.dut_->cmd_rs2_idx  = 2;
+    tb.dut_->cmd_rs1_data = (0 << 16) | 0;
+    tb.dut_->cmd_rs2_data = 0;
+    tb.tick();
+    tb.dut_->cmd_valid = 0;
+    tb.wait_idle();
+    
+    uint32_t packed = tb.read_row(0);
+    int8_t result = unpack_i8(packed, 0);
+    if (result != 1) {
+        std::cerr << "[FAIL][Test 6] Expected 1 (1 MAC, 1*1=1), got " << static_cast<int>(result) << "\n";
+        ++errors;
+    } else {
+        std::cout << "[PASS][Test 6] CFG k_len=0 clamped to 1 (exec fallback works)\n";
+    }
+
     if (errors == 0) {
-        std::cout << "[PASS] All 32 output elements matched bit-exact golden reference! "
-                  << "Total sim cycles: " << tb.cycles() << "\n";
+        std::cout << "\n[PASS] All tests passed! Total sim cycles: " << tb.cycles() << "\n";
         return 0;
     }
 
-    std::cerr << "[FAIL] " << errors << " mismatches detected.\n";
+    std::cerr << "\n[FAIL] " << errors << " mismatches detected.\n";
     return 1;
 }
