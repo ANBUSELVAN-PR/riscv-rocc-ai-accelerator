@@ -1,0 +1,109 @@
+{
+  "format_version": 1,
+  "exporter": "sw/model/export_tinyml_int8.py",
+  "dataset": {
+    "name": "kmnist",
+    "train_samples": 60000,
+    "test_samples_requested": 1000,
+    "test_samples_evaluated": 1000,
+    "calibration_samples": 512,
+    "test_split": "official torchvision kmnist train=False"
+  },
+  "checkpoint": "sw/model/checkpoints/tinyml_kmnist.pt",
+  "seed": 42,
+  "reference_results": {
+    "floating_point_accuracy": 0.763,
+    "floating_point_correct": 763,
+    "quantized_accuracy": 0.76,
+    "quantized_correct": 760,
+    "prediction_agreement": 0.985,
+    "predictions_agreed": 985,
+    "maximum_absolute_logit_error": 0.7059767246246338
+  },
+  "quantization_parameters": {
+    "input_scale": 0.018238953718050257,
+    "fc1_weight_scale_common": 0.003414097498721025,
+    "fc1_shift": 12,
+    "hidden_activation_scale": 0.25505614343407174,
+    "fc2_weight_scale_common": 0.005373161608778585,
+    "fc2_shift": 7,
+    "output_logit_scale": 0.17541860838183404
+  },
+  "bias_and_overflow": {
+    "bias1_int32_range": {
+      "min": -3130,
+      "max": 3186,
+      "fits_int32": true
+    },
+    "bias2_int32_range": {
+      "min": -193,
+      "max": 375,
+      "fits_int32": true
+    },
+    "hidden_accumulator_range": {
+      "min": -550057,
+      "max": 548794
+    },
+    "output_accumulator_range": {
+      "min": -16375,
+      "max": 10723
+    },
+    "hidden_accumulator_fits_int32": true,
+    "output_accumulator_fits_int32": true
+  },
+  "activation_layout": {
+    "calibration": {
+      "layout_name": "batch-group-major",
+      "batch_group_count": 128,
+      "words_per_group": 784,
+      "bytes_per_group": 3136,
+      "total_bytes": 401408
+    },
+    "test": {
+      "layout_name": "batch-group-major",
+      "batch_group_count": 250,
+      "words_per_group": 784,
+      "bytes_per_group": 3136,
+      "total_bytes": 784000
+    }
+  },
+  "fc2_hidden_calibration": {
+    "layout_name": "batch-group-major",
+    "batch_group_count": 128,
+    "words_per_group": 16,
+    "bytes_per_group": 64,
+    "total_bytes": 8192,
+    "zero_padding_count": 0
+  },
+  "fc2_hidden_test": {
+    "layout_name": "batch-group-major",
+    "batch_group_count": 250,
+    "words_per_group": 16,
+    "bytes_per_group": 64,
+    "total_bytes": 16000,
+    "zero_padding_count": 0
+  },
+  "hardware_fit": {
+    "array_n": 4,
+    "data_w": 8,
+    "acc_w": 32,
+    "spad_depth": 256,
+    "hidden_k_dimension_words": 784,
+    "hidden_words_per_k_tile": 196,
+    "hidden_k_tile_count": 4,
+    "hidden_dma_word_count_per_tile": 196,
+    "output_k_dimension_words": 16,
+    "output_words_per_k_tile": 16,
+    "output_k_tile_count": 1,
+    "largest_dma_words_per_transfer": 196,
+    "activation_layout_name": "batch-group-major",
+    "activation_words_per_batch_group": 784,
+    "activation_bytes_per_batch_group": 3136,
+    "activation_external_byte_offset_formula": "(batch_group_index * 784 + k_start) * 4",
+    "spad_depth_enough": true,
+    "dma_interface_32_bit": true,
+    "incomplete_output_group_count": 1,
+    "incomplete_output_group_size": 2
+  },
+  "limitation": "Python quantized-reference experiment only. No hardware accuracy result is claimed. The common-shift model may not exactly reproduce per-output floating-point scales."
+}

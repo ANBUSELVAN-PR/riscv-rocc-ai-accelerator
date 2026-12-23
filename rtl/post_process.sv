@@ -17,7 +17,7 @@ module post_process #(
     input  logic                       rst_n,
     input  logic                       valid_i,
     input  logic [LANES*ACC_W-1:0]     acc_vec_i,
-    input  logic signed [ACC_W-1:0]    bias_i,
+    input  logic [LANES*ACC_W-1:0]     bias_vec_i,
     input  logic [4:0]                 shift_i,
     input  logic                       relu_en_i,
     output logic [LANES*OUT_W-1:0]     quant_vec_o,
@@ -33,13 +33,15 @@ module post_process #(
     generate
         for (i = 0; i < LANES; i = i + 1) begin : gen_lane
             logic signed [ACC_W-1:0] lane_acc;
+            logic signed [ACC_W-1:0] lane_bias;
             logic signed [ACC_W:0]   sum_biased;
             logic signed [ACC_W:0]   shifted;
             logic signed [ACC_W:0]   activated;
             logic signed [OUT_W-1:0] clamped;
 
             assign lane_acc   = $signed(acc_vec_i[i*ACC_W +: ACC_W]);
-            assign sum_biased = {lane_acc[ACC_W-1], lane_acc} + {bias_i[ACC_W-1], bias_i};
+            assign lane_bias  = $signed(bias_vec_i[i*ACC_W +: ACC_W]);
+            assign sum_biased = $signed({lane_acc[ACC_W-1], lane_acc}) + $signed({lane_bias[ACC_W-1], lane_bias});
             assign shifted    = sum_biased >>> shift_i;
             assign activated  = (relu_en_i && shifted[ACC_W]) ? '0 : shifted;
 

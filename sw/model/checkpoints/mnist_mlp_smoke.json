@@ -1,0 +1,40 @@
+{
+  "format_version": 1,
+  "model_name": "MNISTMLP",
+  "architecture": {
+    "input_features": 784,
+    "hidden_features": 16,
+    "output_features": 10
+  },
+  "training_config": {
+    "epochs": 1,
+    "batch_size": 128,
+    "learning_rate": 0.001,
+    "optimizer": "Adam",
+    "loss": "CrossEntropyLoss",
+    "normalize_mean": 0.1307,
+    "normalize_std": 0.3081
+  },
+  "seed": 42,
+  "device": "cpu",
+  "dataset": {
+    "name": "MNIST",
+    "train_samples": 60000,
+    "test_samples": 10000,
+    "data_dir": "data/mnist"
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "loss": 0.509083676679929,
+      "accuracy": 0.85375
+    }
+  ],
+  "test": {
+    "loss": 0.28328189747333526,
+    "accuracy": 0.9186,
+    "correct": 9186.0,
+    "count": 10000.0
+  },
+  "elapsed_seconds": 20.783841371536255
+}

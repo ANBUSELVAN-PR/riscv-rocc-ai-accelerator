@@ -20,6 +20,16 @@ __pycache__/
 .venv/
 venv/
 
+# Datasets (do not publish)
+/data/
+
+# Python model exports & checkpoints - JSON manifests are deliverables
+!/sw/model/**/*.json
+
+# MNIST training artifacts
+/sw/model/checkpoints/*.pt
+!/sw/model/checkpoints/mnist_mlp.json
+
 # Bare-Metal RISC-V Binaries & Build Outputs
 *.elf
 *.bin

@@ -57,6 +57,11 @@ module rocc_ai_accel #(
     localparam logic [6:0] FUNCT7_LD_A = 7'h02;
     localparam logic [6:0] FUNCT7_EXEC = 7'h03;
     localparam logic [6:0] FUNCT7_READ = 7'h04;
+    localparam logic [6:0] FUNCT7_BIAS_WR = 7'h05;
+
+    // RoCC funct3 = {xd[2], xs1[1], xs2[0]}
+    localparam logic [2:0] FUNCT3_XS1_XS2 = 3'b011; // CFG, LD_W, LD_A, EXEC, BIAS_WR
+    localparam logic [2:0] FUNCT3_XD_XS1  = 3'b110; // READ
 
     typedef enum logic [2:0] {
         ST_IDLE       = 3'd0,
@@ -76,7 +81,7 @@ module rocc_ai_accel #(
     logic                     cfg_relu_en_q;
     logic                     cfg_clear_acc_q;
     logic [4:0]               cfg_shift_q;
-    logic signed [ACC_W-1:0]  cfg_bias_q;
+    logic signed [ACC_W-1:0]  bias_reg [0:ARRAY_N-1];
 
     // DMA engine registers
     logic [XLEN-1:0]          dma_mem_addr_q;
@@ -115,12 +120,13 @@ module rocc_ai_accel #(
     // Post-processor signals
     logic                     post_valid_i;
     logic [ARRAY_N*ACC_W-1:0] post_acc_vec;
+    logic [ARRAY_N*ACC_W-1:0] post_bias_vec;
     logic [ARRAY_N*DATA_W-1:0] post_quant_vec;
     logic                     post_valid_o;
 
     // Keep unused RoCC metadata inputs clean under -Wall
     logic _unused_ok;
-    assign _unused_ok = &{1'b0, cmd_funct3, cmd_rs1_idx, cmd_rs2_idx, mac_valid_unused};
+    assign _unused_ok = &{1'b0, cmd_rs1_idx, cmd_rs2_idx, mac_valid_unused};
 
     // -------------------------------------------------------------------------
     // Submodule Instantiations
@@ -164,6 +170,12 @@ module rocc_ai_accel #(
     // Select one row (4 x INT32) from the 4x4 accumulator matrix for post-processing
     assign post_acc_vec = acc_matrix[post_row_idx_q*(ARRAY_N*ACC_W) +: (ARRAY_N*ACC_W)];
 
+    always_comb begin
+        for (int c = 0; c < ARRAY_N; c = c + 1) begin
+            post_bias_vec[c*ACC_W +: ACC_W] = bias_reg[c];
+        end
+    end
+
     post_process #(
         .LANES (ARRAY_N),
         .ACC_W (ACC_W),
@@ -173,7 +185,7 @@ module rocc_ai_accel #(
         .rst_n       (rst_n),
         .valid_i     (post_valid_i),
         .acc_vec_i   (post_acc_vec),
-        .bias_i      (cfg_bias_q),
+        .bias_vec_i  (post_bias_vec),
         .shift_i     (cfg_shift_q),
         .relu_en_i   (cfg_relu_en_q),
         .quant_vec_o (post_quant_vec),
@@ -221,17 +233,24 @@ module rocc_ai_accel #(
                         FUNCT7_CFG: begin
                             state_d = ST_IDLE;
                         end
+                        FUNCT7_BIAS_WR: begin
+                            state_d = ST_IDLE;
+                        end
                         FUNCT7_LD_W,
                         FUNCT7_LD_A: begin
-                            if (cmd_rs2_data[15:0] != 16'd0) begin
+                            if ((cmd_funct3 == FUNCT3_XS1_XS2) && (cmd_rs2_data[15:0] != 16'd0)) begin
                                 state_d = ST_DMA_REQ;
                             end
                         end
                         FUNCT7_EXEC: begin
-                            state_d = ST_EXEC_FETCH;
+                            if (cmd_funct3 == FUNCT3_XS1_XS2) begin
+                                state_d = ST_EXEC_FETCH;
+                            end
                         end
                         FUNCT7_READ: begin
-                            state_d = ST_RESP;
+                            if (cmd_funct3 == FUNCT3_XD_XS1) begin
+                                state_d = ST_RESP;
+                            end
                         end
                         default: begin
                             state_d = ST_IDLE;
@@ -315,7 +334,6 @@ module rocc_ai_accel #(
             cfg_relu_en_q     <= 1'b1;
             cfg_clear_acc_q   <= 1'b1;
             cfg_shift_q       <= 5'd0;
-            cfg_bias_q        <= '0;
             dma_mem_addr_q    <= '0;
             dma_spad_addr_q   <= '0;
             dma_words_rem_q   <= '0;
@@ -328,6 +346,9 @@ module rocc_ai_accel #(
             post_cap_idx_q    <= 2'd0;
             resp_rd_q         <= 5'd0;
             resp_data_q       <= '0;
+            for (int c = 0; c < ARRAY_N; c = c + 1) begin
+                bias_reg[c] <= '0;
+            end
             for (int r = 0; r < ARRAY_N; r = r + 1) begin
                 out_buf_q[r] <= '0;
             end
@@ -344,33 +365,49 @@ module rocc_ai_accel #(
                     if (cmd_valid) begin
                         case (cmd_funct7)
                             FUNCT7_CFG: begin
-                                cfg_k_len_q     <= (cmd_rs1_data[7:0] != 8'd0) ? cmd_rs1_data[7:0] : 8'd1;
-                                cfg_relu_en_q   <= cmd_rs1_data[8];
-                                cfg_clear_acc_q <= cmd_rs1_data[9];
-                                cfg_shift_q     <= cmd_rs2_data[4:0];
-                                cfg_bias_q      <= {{(ACC_W - 16){cmd_rs2_data[31]}}, cmd_rs2_data[31:16]};
+                                if (cmd_funct3 == FUNCT3_XS1_XS2) begin
+                                    cfg_k_len_q     <= (cmd_rs1_data[7:0] != 8'd0) ? cmd_rs1_data[7:0] : 8'd1;
+                                    cfg_relu_en_q   <= cmd_rs1_data[8];
+                                    cfg_clear_acc_q <= cmd_rs1_data[9];
+                                    cfg_shift_q     <= cmd_rs2_data[4:0];
+                                    for (int c = 0; c < ARRAY_N; c = c + 1) begin
+                                        bias_reg[c] <= $signed({{(ACC_W - 16){cmd_rs2_data[31]}}, cmd_rs2_data[31:16]});
+                                    end
+                                end
+                            end
+
+                            FUNCT7_BIAS_WR: begin
+                                if (cmd_funct3 == FUNCT3_XS1_XS2) begin
+                                    bias_reg[cmd_rs1_data[1:0]] <= $signed(cmd_rs2_data[ACC_W-1:0]);
+                                end
                             end
 
                             FUNCT7_LD_W,
                             FUNCT7_LD_A: begin
-                                dma_mem_addr_q  <= cmd_rs1_data;
-                                dma_spad_addr_q <= cmd_rs2_data[16 +: SPAD_ADDR_W];
-                                dma_words_rem_q <= cmd_rs2_data[15:0];
-                                dma_is_weight_q <= (cmd_funct7 == FUNCT7_LD_W);
+                                if ((cmd_funct3 == FUNCT3_XS1_XS2) && (cmd_rs2_data[15:0] != 16'd0)) begin
+                                    dma_mem_addr_q  <= cmd_rs1_data;
+                                    dma_spad_addr_q <= cmd_rs2_data[16 +: SPAD_ADDR_W];
+                                    dma_words_rem_q <= cmd_rs2_data[15:0];
+                                    dma_is_weight_q <= (cmd_funct7 == FUNCT7_LD_W);
+                                end
                             end
 
                             FUNCT7_EXEC: begin
-                                exec_w_ptr_q      <= cmd_rs1_data[16 +: SPAD_ADDR_W];
-                                exec_a_ptr_q      <= cmd_rs1_data[0 +: SPAD_ADDR_W];
-                                exec_k_rem_q      <= (cmd_rs2_data[7:0] != 8'd0) ? cmd_rs2_data[7:0] : cfg_k_len_q;
-                                mac_clr_pending_q <= cfg_clear_acc_q;
-                                post_row_idx_q    <= 2'd0;
-                                post_cap_idx_q    <= 2'd0;
+                                if (cmd_funct3 == FUNCT3_XS1_XS2) begin
+                                    exec_w_ptr_q      <= cmd_rs1_data[16 +: SPAD_ADDR_W];
+                                    exec_a_ptr_q      <= cmd_rs1_data[0 +: SPAD_ADDR_W];
+                                    exec_k_rem_q      <= (cmd_rs2_data[7:0] != 8'd0) ? cmd_rs2_data[7:0] : cfg_k_len_q;
+                                    mac_clr_pending_q <= cfg_clear_acc_q;
+                                    post_row_idx_q    <= 2'd0;
+                                    post_cap_idx_q    <= 2'd0;
+                                end
                             end
 
                             FUNCT7_READ: begin
-                                resp_rd_q   <= cmd_rd_idx;
-                                resp_data_q <= out_buf_q[cmd_rs1_data[1:0]];
+                                if (cmd_funct3 == FUNCT3_XD_XS1) begin
+                                    resp_rd_q   <= cmd_rd_idx;
+                                    resp_data_q <= out_buf_q[cmd_rs1_data[1:0]];
+                                end
                             end
 
                             default: begin
