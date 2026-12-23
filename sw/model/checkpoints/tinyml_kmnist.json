@@ -1,0 +1,86 @@
+{
+  "format_version": 1,
+  "model_name": "TinyMLP",
+  "dataset": "kmnist",
+  "architecture": {
+    "input_features": 784,
+    "hidden_features": 16,
+    "output_features": 10
+  },
+  "training_config": {
+    "epochs": 10,
+    "batch_size": 128,
+    "learning_rate": 0.001,
+    "optimizer": "Adam",
+    "loss": "CrossEntropyLoss",
+    "normalize_mean": 0.1909,
+    "normalize_std": 0.3493
+  },
+  "seed": 42,
+  "device": "cpu",
+  "dataset_info": {
+    "name": "kmnist",
+    "train_samples": 60000,
+    "test_samples": 10000,
+    "data_dir": "data/tinyml"
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "loss": 0.70216652785937,
+      "train_accuracy": 0.7856333333333333
+    },
+    {
+      "epoch": 2,
+      "loss": 0.4385851989746094,
+      "train_accuracy": 0.8684333333333333
+    },
+    {
+      "epoch": 3,
+      "loss": 0.39804801122347516,
+      "train_accuracy": 0.87995
+    },
+    {
+      "epoch": 4,
+      "loss": 0.3767969650109609,
+      "train_accuracy": 0.8859833333333333
+    },
+    {
+      "epoch": 5,
+      "loss": 0.36312022380828857,
+      "train_accuracy": 0.8906
+    },
+    {
+      "epoch": 6,
+      "loss": 0.3524983342488607,
+      "train_accuracy": 0.8934
+    },
+    {
+      "epoch": 7,
+      "loss": 0.34473184094429016,
+      "train_accuracy": 0.8963833333333333
+    },
+    {
+      "epoch": 8,
+      "loss": 0.33693499636650087,
+      "train_accuracy": 0.8985166666666666
+    },
+    {
+      "epoch": 9,
+      "loss": 0.3324302361170451,
+      "train_accuracy": 0.9002166666666667
+    },
+    {
+      "epoch": 10,
+      "loss": 0.32563360357284543,
+      "train_accuracy": 0.9015333333333333
+    }
+  ],
+  "test": {
+    "loss": 0.7619607840538025,
+    "accuracy": 0.7785,
+    "correct": 7785.0,
+    "count": 10000.0
+  },
+  "elapsed_seconds": 92.98627543449402
+}

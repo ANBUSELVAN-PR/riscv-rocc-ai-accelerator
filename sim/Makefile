@@ -33,10 +33,12 @@ HAS_SPACE := $(word 2,$(CURDIR))
 ifeq ($(HAS_SPACE),)
 OBJ_DIR  := obj_dir
 SIM_BIN  := $(OBJ_DIR)/V$(TOP_MODULE)
+MODEL_HEADER_DIR := $(abspath ../sw/model/exports/mnist_int8)
 else
 STAGE_DIR := /tmp/rocc_verilator_$(USER)
 OBJ_DIR   := $(STAGE_DIR)/sim/obj_dir
 SIM_BIN   := obj_dir/V$(TOP_MODULE)
+MODEL_HEADER_DIR := $(STAGE_DIR)/model
 endif
 
 VERILATOR_FLAGS := \
@@ -48,6 +50,7 @@ VERILATOR_FLAGS := \
 	-j 0 \
 	--top-module $(TOP_MODULE) \
 	-I$(RTL_DIR) \
+	-I$(MODEL_HEADER_DIR) \
 	--Mdir obj_dir
 
 .PHONY: all sim wave lint clean help
@@ -63,9 +66,12 @@ sim: $(SIM_BIN)
 	./$(SIM_BIN) $(VCD_FILE)
 else
 $(OBJ_DIR)/V$(TOP_MODULE): $(RTL_SRCS) $(TB_SRCS)
-	@mkdir -p $(STAGE_DIR)/sim
+	@mkdir -p $(STAGE_DIR)/sim $(OBJ_DIR)
+	@ln -sfn "$(STAGE_DIR)/model/mnist_model_data.h" "$(OBJ_DIR)/mnist_model_data.h"
+	@ln -sfn "$(abspath $(TB_DIR)/mnist_four_inputs.h)" "$(OBJ_DIR)/mnist_four_inputs.h"
 	@ln -sfn "$(abspath $(RTL_DIR))" $(STAGE_DIR)/rtl
 	@ln -sfn "$(abspath $(TB_DIR))" $(STAGE_DIR)/tb
+	@ln -sfn "$(abspath ../sw/model/exports/mnist_int8)" $(STAGE_DIR)/model
 	@cd $(STAGE_DIR)/sim && $(VERILATOR) $(VERILATOR_FLAGS) $(RTL_SRCS) $(TB_SRCS)
 	@mkdir -p obj_dir
 	@cp -f $(OBJ_DIR)/V$(TOP_MODULE) obj_dir/V$(TOP_MODULE)
@@ -93,3 +99,46 @@ help:
 	@echo "  make wave  - Run simulation and open VCD waveform in GTKWave"
 	@echo "  make lint  - Run Verilator strict (-Wall) lint check on rtl/*.sv"
 	@echo "  make clean - Remove obj_dir/ and build/ artifacts"
+
+# -------------------------------------------------------------------------
+# Dataset-specific simulation targets (Fashion-MNIST, KMNIST)
+# -------------------------------------------------------------------------
+ifeq ($(HAS_SPACE),)
+sim-fmnist:
+	@mkdir -p $(BUILD_DIR)
+	$(VERILATOR) $(VERILATOR_FLAGS) -DDATASET=1 -I"$(abspath ../sw/model/exports/fashion-mnist_int8)" $(RTL_SRCS) $(TB_SRCS)
+	@mkdir -p $(BUILD_DIR)
+	./obj_dir/Vrocc_ai_accel $(VCD_FILE)
+
+sim-kmnist:
+	@mkdir -p $(BUILD_DIR)
+	$(VERILATOR) $(VERILATOR_FLAGS) -DDATASET=2 -I"$(abspath ../sw/model/exports/kmnist_int8)" $(RTL_SRCS) $(TB_SRCS)
+	@mkdir -p $(BUILD_DIR)
+	./obj_dir/Vrocc_ai_accel $(VCD_FILE)
+else
+sim-fmnist:
+	@mkdir -p $(STAGE_DIR)/sim $(OBJ_DIR)
+	@ln -sfn "$(abspath $(TB_DIR)/fashion_mnist_model_data.h)" "$(OBJ_DIR)/fashion_mnist_model_data.h"
+	@ln -sfn "$(abspath $(TB_DIR)/fashion_mnist_four_inputs.h)" "$(OBJ_DIR)/fashion_mnist_four_inputs.h"
+	@ln -sfn "$(abspath $(RTL_DIR))" $(STAGE_DIR)/rtl
+	@ln -sfn "$(abspath $(TB_DIR))" $(STAGE_DIR)/tb
+	@ln -sfn "$(abspath ../sw/model/exports/fashion-mnist_int8)" $(STAGE_DIR)/model
+	@cd $(STAGE_DIR)/sim && $(VERILATOR) $(VERILATOR_FLAGS) -DDATASET=1 -I$(STAGE_DIR)/model $(RTL_SRCS) $(TB_SRCS)
+	@mkdir -p obj_dir
+	@cp -f $(OBJ_DIR)/Vrocc_ai_accel obj_dir/Vrocc_ai_accel
+	@mkdir -p $(BUILD_DIR)
+	./obj_dir/Vrocc_ai_accel $(VCD_FILE)
+
+sim-kmnist:
+	@mkdir -p $(STAGE_DIR)/sim $(OBJ_DIR)
+	@ln -sfn "$(abspath $(TB_DIR)/kmnist_model_data.h)" "$(OBJ_DIR)/kmnist_model_data.h"
+	@ln -sfn "$(abspath $(TB_DIR)/kmnist_four_inputs.h)" "$(OBJ_DIR)/kmnist_four_inputs.h"
+	@ln -sfn "$(abspath $(RTL_DIR))" $(STAGE_DIR)/rtl
+	@ln -sfn "$(abspath $(TB_DIR))" $(STAGE_DIR)/tb
+	@ln -sfn "$(abspath ../sw/model/exports/kmnist_int8)" $(STAGE_DIR)/model
+	@cd $(STAGE_DIR)/sim && $(VERILATOR) $(VERILATOR_FLAGS) -DDATASET=2 -I$(STAGE_DIR)/model $(RTL_SRCS) $(TB_SRCS)
+	@mkdir -p obj_dir
+	@cp -f $(OBJ_DIR)/Vrocc_ai_accel obj_dir/Vrocc_ai_accel
+	@mkdir -p $(BUILD_DIR)
+	./obj_dir/Vrocc_ai_accel $(VCD_FILE)
+endif

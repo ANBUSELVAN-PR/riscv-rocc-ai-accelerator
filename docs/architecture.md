@@ -75,15 +75,17 @@ All custom instructions use the standard RISC-V **R-type `custom-0` opcode (`0x0
 
 | Mnemonic | `funct7` | `funct3` (`{xd,xs1,xs2}`) | `rs1` Payload | `rs2` Payload | `rd` Result | Microarchitectural Operation |
 | :--- | :---: | :---: | :--- | :--- | :---: | :--- |
-| **`CFG`** | `0x00` | `3'b011` (`3`) | `[7:0]` `k_len`<br>`[8]` `relu_en`<br>`[9]` `clear_acc` | `[4:0]` `quant_shift`<br>`[31:16]` `bias_i16` (signed) | `x0` | Latches tile depth, ReLU enable, accumulator clear mode, quantization shift, and broadcast bias in 1 cycle. |
+| **`CFG`** | `0x00` | `3'b011` (`3`) | `[7:0]` `k_len`<br>`[8]` `relu_en`<br>`[9]` `clear_acc` | `[4:0]` `quant_shift`<br>`[31:16]` `bias_i16` (signed) | `x0` | Latches tile depth, ReLU enable, accumulator clear mode, and quantization shift; sign-extends `bias_i16` and broadcasts it to all four output-column bias registers. |
 | **`LD_W`** | `0x01` | `3'b011` (`3`) | `mem_addr[31:0]` (word-aligned base byte address) | `[23:16]` `w_spad_addr`<br>`[15:0]` `num_words` | `x0` | Streams `num_words` 32-bit packed weight words (`4x INT8/word`) from memory into `W_BANK`. |
 | **`LD_A`** | `0x02` | `3'b011` (`3`) | `mem_addr[31:0]` (word-aligned base byte address) | `[23:16]` `a_spad_addr`<br>`[15:0]` `num_words` | `x0` | Streams `num_words` 32-bit packed activation words (`4x INT8/word`) from memory into `A_BANK`. |
 | **`EXEC`** | `0x03` | `3'b011` (`3`) | `[23:16]` `w_spad_base`<br>`[7:0]` `a_spad_base` | `[7:0]` `k_len` override (`0` uses `CFG.k_len`) | `x0` | Streams $K$ pairs from `W_BANK`/`A_BANK` into `mac_array_4x4`, then runs 4-cycle `post_process` into `out_buf`. |
 | **`READ`** | `0x04` | `3'b110` (`6`) | `[1:0]` `out_row_idx` (`0..3`) | `x0` | `C[row][3:0]` | Returns 4 packed INT8 outputs for row `out_row_idx` from `out_buf` via `resp_data`. |
+| **`BIAS_WR`** | `0x05` | `3'b011` (`3`) | `[1:0]` `output_col` (`0..3`) | `[31:0]` signed `bias_i32` | `x0` | Writes one signed INT32 bias register indexed by output column. Each column bias is reused for that column in all four output rows. |
 
 **Interface Freeze Notes (Sprint 1):**
-- `CFG.bias_i16` (`rs2[31:16]`) is sign-extended to 32-bit `cfg_bias_q[31:0]` (`sext(bias16)`) when latched; `k_len == 0` is clamped to `1`.
-- `cmd_funct3` (`{xd, xs1, xs2}`) is validated at runtime in `rocc_ai_accel.sv` (`3'b011` for `CFG`/`LD_W`/`LD_A`/`EXEC`; `3'b110` for `READ`); `custom-0` opcode (`0x0B`) filtering occurs in the upstream host core decode.
+- `CFG.bias_i16` (`rs2[31:16]`) is sign-extended to 32 bits and broadcast to all four bias registers; a later `BIAS_WR` updates only the selected register. Reset initializes all four biases to zero.
+- `BIAS_WR` uses `rs1[1:0]` as the output-column index and signed `rs2[31:0]` as the bias value. The post-process lane index is the output column, not the selected matrix row.
+- `cmd_funct3` (`{xd, xs1, xs2}`) is validated at runtime in `rocc_ai_accel.sv` (`3'b011` for `CFG`/`LD_W`/`LD_A`/`EXEC`/`BIAS_WR`; `3'b110` for `READ`); `custom-0` opcode (`0x0B`) filtering occurs in the upstream host core decode.
 - `LD_W` and `LD_A` treat `num_words == 0` as a safe 1-cycle no-op in `ST_IDLE`.
 
 ---

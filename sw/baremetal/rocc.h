@@ -20,6 +20,7 @@
 #define ROCC_FUNCT7_LD_A    0x02
 #define ROCC_FUNCT7_EXEC    0x03
 #define ROCC_FUNCT7_READ    0x04
+#define ROCC_FUNCT7_BIAS_WR 0x05
 
 // RoCC funct3 = {xd[2], xs1[1], xs2[0]}
 #define ROCC_FUNCT3_XS1_XS2     3  // 3'b011: reads rs1 & rs2, no rd writeback
@@ -100,6 +101,12 @@ static inline void rocc_ai_cfg(uint8_t k_len, uint8_t relu_en, uint8_t clear_acc
     uint32_t rs2 = ((uint32_t)(shift & 0x1FU)) |
                    (((uint32_t)(uint16_t)bias) << 16);
     ROCC_CMD_NO_RD(ROCC_FUNCT7_CFG, ROCC_FUNCT3_XS1_XS2, rs1, rs2);
+}
+
+static inline void rocc_bias_write(uint8_t column, int32_t bias) {
+    uint32_t rs1 = (uint32_t)(column & 0x3U);
+    uint32_t rs2 = (uint32_t)bias;
+    ROCC_CMD_NO_RD(ROCC_FUNCT7_BIAS_WR, ROCC_FUNCT3_XS1_XS2, rs1, rs2);
 }
 
 static inline void rocc_ai_ld_w(const void *mem_addr, uint8_t spad_addr, uint16_t num_words) {
