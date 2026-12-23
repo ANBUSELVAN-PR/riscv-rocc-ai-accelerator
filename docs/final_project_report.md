@@ -5,8 +5,8 @@
 **Final-Year B.Tech ECE Project**  
 **Date:** 2026-12-22  
 **Repository:** https://github.com/ANBUSELVAN-PR/riscv-rocc-ai-accelerator  
-**Branch:** `hw/sprint1-rtl-bringup`  
-**Commit:** `5da4b10` (with working-tree extensions; see Git status below)
+**Published branch:** `main`  
+**Development branch:** `hw/sprint1-rtl-bringup`
 
 ---
 
@@ -14,7 +14,7 @@
 
 This project designs, implements, and evaluates a tightly coupled RISC-V RoCC (RISC-V Coprocessor) AI accelerator integrated into an RV32 Rocket Chip SoC for edge inference. The accelerator features a 4×4 output-stationary INT8 multiply-accumulate (MAC) array, a dual-bank 256×32 local scratchpad for weight and activation reuse, six custom RoCC instructions (CFG, LD_W, LD_A, EXEC, READ, BIAS_WR), and a fused post-processing stage (bias add, arithmetic right-shift, ReLU, INT8 saturation).
 
-The accelerator is evaluated on three TinyML classification workloads: MNIST, Fashion-MNIST, and KMNIST. Each uses a 784→16→10 MLP with symmetric per-tensor INT8 quantization and common power-of-two shift post-processing. All three networks are executed through the actual Rocket Chip + RoCC SoC via HellaCache DMA, achieving hardware accuracies of 93.75% (MNIST, 15/16), 100.00% (Fashion-MNIST, 16/16), and 81.25% (KMNIST, 13/16), all bit-exact with the quantized Python references. Standalone RTL verification passes 12 tests with 17,052 cycles for the complete 4-sample MNIST inference. Yosys synthesis (generic CMOS) yields 54,915 cells with zero inferred latches.
+The accelerator is evaluated on three TinyML classification workloads — MNIST, Fashion-MNIST, and KMNIST — each a 784→16→10 MLP with symmetric per-tensor INT8 quantization. All three networks are executed end-to-end through the actual Rocket Chip + RoCC SoC via HellaCache DMA, achieving hardware accuracies of 93.75% (MNIST, 15/16), 100.00% (Fashion-MNIST, 16/16), and 81.25% (KMNIST, 13/16), all bit-exact with the quantized Python references. Standalone RTL verification passes 12 tests in 17,052 cycles for the complete 4-sample MNIST inference. Yosys synthesis (generic CMOS) yields 54,915 cells with zero inferred latches.
 
 OpenLane/Sky130 physical design and a CPU-versus-accelerator cycle comparison were not completable in this evaluation environment (missing PDK/toolchain; `rdcycle` non-functional; scalar CPU simulation too slow) and are documented as limitations with clear paths forward.
 
@@ -26,17 +26,18 @@ Edge inference demands energy-efficient, tightly coupled accelerators that sit c
 
 This project implements a 4×4 INT8 MAC AI coprocessor with a dual-bank scratchpad for data reuse, integrated into an RV32 Rocket Chip SoC. The design is evaluated on TinyML image classification workloads (MNIST, Fashion-MNIST, KMNIST) as representative edge inference applications.
 
-The work extends a 2025 IEEE TVLSI base paper on tightly coupled AI accelerators with: (1) a RoCC custom-0 instruction interface and Rocket Chip integration, (2) a dual-bank scratchpad for stationary weight/activation reuse, (3) fused quantized post-processing, and (4) adaptive multi-tile workload execution with accumulator preservation.
+The work extends a 2025 IEEE TVLSI base paper on tightly coupled AI accelerators with: (1) a RoCC custom-0 instruction interface and Rocket Chip integration, (2) a dual-bank scratchpad for stationary weight/activation reuse, (3) fused quantized post-processing, and (4) adaptive multi-tile workload execution with accumulator preservation. Novelty is claimed only for implemented, measured extensions — not for features that exist in prior work.
 
 ---
 
 ## 3. Problem Statement
 
 Edge devices require AI inference that is:
-- **Low latency:** Inference must complete quickly for real-time responsiveness.
-- **Energy efficient:** Battery-operated devices cannot afford power-hungry computation.
-- **Area constrained:** Silicon area is limited on edge SoCs.
-- **Programmable:** The accelerator should support multiple workloads without hardware redesign.
+
+- **Low latency:** inference must complete quickly for real-time responsiveness.
+- **Energy efficient:** battery-operated devices cannot afford power-hungry computation.
+- **Area constrained:** silicon area is limited on edge SoCs.
+- **Programmable:** the accelerator should support multiple workloads without hardware redesign.
 
 Existing solutions often use discrete AI accelerators connected via high-latency buses, or rely on software-only CPU inference that is too slow for real-time edge applications. A tightly coupled RoCC coprocessor addresses these issues by integrating the accelerator directly into the core pipeline with low-latency custom instructions and DMA-based data movement.
 
@@ -82,13 +83,13 @@ A detailed inherited-vs-implemented comparison is maintained in `docs/research_n
 
 **Research gap:** Most edge AI accelerator research focuses on either (a) discrete accelerators with high-latency bus interfaces, or (b) software-only CPU inference. Few open-source designs demonstrate a complete, tightly coupled RoCC/Rocket Chip accelerator with end-to-end SoC execution, measured accuracy, and synthesis results for multiple TinyML workloads.
 
-**Proposed contribution:** A complete, open-source, reproducible RISC-V RoCC AI coprocessor integrated into an RV32 Rocket Chip SoC, evaluated on three TinyML workloads with measured accuracy (MNIST: 93.75%, Fashion-MNIST: 100.00%, KMNIST: 81.25% on 16 images each), performance (~345k SoC cycles for 16-sample inference), and synthesis area (54,915 generic CMOS cells). Novelty is claimed only for implemented, measured extensions—not for features that exist in prior work.
+**Proposed contribution:** A complete, open-source, reproducible RISC-V RoCC AI coprocessor integrated into an RV32 Rocket Chip SoC, evaluated on three TinyML workloads with measured accuracy (MNIST: 93.75%, Fashion-MNIST: 100.00%, KMNIST: 81.25% on 16 images each), performance (~345k SoC cycles for 16-sample inference), and synthesis area (54,915 generic CMOS cells). Novelty is claimed only for implemented, measured extensions — not for features that exist in prior work.
 
 ---
 
 ## 7. Overall System Architecture
 
-```
+```text
 +---------------------------------------------------------------+
 |                         RV32 Rocket Core                      |
 |              (Scalar ALU, Register File, rdcycle CSR)         |
@@ -150,6 +151,7 @@ The `mac_array_4x4` module instantiates 16 `mac_pe` processing elements in a 4×
 ### 8.2 Adaptive MAC Processing Architecture
 
 The accelerator supports adaptive multi-tile workload execution:
+
 - **K-tile execution:** Large K dimensions are split into tiles (e.g., K=784 → four 196-word tiles).
 - **Accumulator clear vs. preserve:** The `clear_acc` CFG bit controls whether the first tile clears accumulators or subsequent tiles preserve and extend them.
 - **Bias application timing:** Bias is applied exactly once, before the final tile's execution, preventing redundant bias additions across tiles.
@@ -159,8 +161,9 @@ This enables efficient execution of layers larger than the scratchpad can hold i
 ### 8.3 Scratchpad Memory and Data Reuse
 
 The `scratchpad_mem` module implements two independent 256×32 SRAM banks:
-- **W_BANK:** Weight scratchpad (stationary weights reused across activation tiles)
-- **A_BANK:** Activation scratchpad (stationary activations reused across weight groups)
+
+- **W_BANK:** Weight scratchpad (stationary weights reused across activation tiles).
+- **A_BANK:** Activation scratchpad (stationary activations reused across weight groups).
 
 **Data packing:** 4× INT8 values are packed per 32-bit word (little-endian, byte 0 = lane 0).
 - Activations: column-major words `{A[3][k], A[2][k], A[1][k], A[0][k]}`
@@ -272,6 +275,7 @@ DMA is a read-only, 4-byte HellaCache request. The Chipyard wrapper (`RoCCAIAcce
 | `sw/baremetal/rocc.h` | RoCC custom-0 `.insn` macros + `rdcycle` |
 | `sw/baremetal/mnist_main.c` | MNIST firmware: FC1+FC2 via RoCC, accuracy check |
 | `sw/baremetal/mnist_cpu.c` | Scalar CPU baseline (same quantization) |
+| `sw/baremetal/tinyml_main.c` | Generic firmware, parameterized by DATASET macro |
 | `sw/baremetal/accuracy_search.sh` | Binary search over tohost for exact correct count |
 | `sw/baremetal/cycles_search.sh` | Binary search over tohost for exact cycle count |
 
@@ -437,49 +441,61 @@ Cycle counts are identical because the architecture and data sizes are the same 
 
 ### 14.3 SoC Execution Results
 
-MNIST inference was executed through the actual Rocket Chip + RoCC SoC via HellaCache DMA:
+All three datasets were executed end-to-end through the actual Rocket Chip + RoCC SoC via HellaCache DMA:
 
-| Metric | Value |
-|--------|-------|
-| Dataset | 16 official MNIST test images |
-| Hardware correct | 15/16 |
-| Hardware accuracy | 93.75% |
-| Python quantized predictions | Match exactly |
-| SoC sim cycles | 95,306 (`+verbose` trace_count) |
+| Dataset | Samples | Correct | Hardware Accuracy |
+|---------|---------|---------|-------------------|
+| MNIST | 16 | 15 | 93.75% |
+| Fashion-MNIST | 16 | 16 | 100.00% |
+| KMNIST | 16 | 13 | 81.25% |
 
-The single mismatch (sample 15) is a **quantization tie in the Python reference itself** (predicts 0 on tied logits `[0,−1,−1,0,...]`; float predicts 5). Hardware matches the Python quantized reference exactly — **not a hardware defect**.
+SoC cycle counts (`+verbose` trace_count, 16 samples each):
 
----
+| Dataset | Cycles | Cycles/Sample |
+|---------|--------|---------------|
+| MNIST | 344,876 | ~21,555 |
+| Fashion-MNIST | 345,366 | ~21,585 |
+| KMNIST | 345,356 | ~21,585 |
 
-## 15. Experimental Results
-
-### 15.1 Accuracy Results
-
-| Dataset | Float PyTorch | Quantized Python | Hardware (SoC) |
-|---------|--------------|------------------|----------------|
-| MNIST (16 images) | 94.93% | 95.10% (1,000-img) | 93.75% (15/16) |
-| Fashion-MNIST | 87.20% | 86.80% | 100.00% (16/16) |
-| KMNIST | 76.30% | 76.00% | 81.25% (13/16) |
+**MNIST single error (sample 8):** label=5, float pred=6, quant pred=6 — the quantized model itself misclassifies this sample; the hardware correctly implements the quantized model. This is **not** a hardware defect. Samples 0–7 and 9–15 are all correct. Sample 15 is also correct (label=5, float pred=5, quant pred=5 — all match exactly). An earlier draft misidentified sample 15 as the error; verification confirmed sample 8 is the single MNIST error.
 
 Hardware predictions match the quantized Python reference exactly for all three datasets — no hardware defects observed. Misclassifications (where they occur) are quantization-induced differences in the model itself, not accelerator errors.
 
-**MNIST single error (sample 8):** label=5, float pred=6, quant pred=6 — the quantized model itself misclassifies; hardware correctly implements the quantized model.
-
-**Sample 15 is NOT an error:** label=5, float pred=5, quant pred=5 — all match exactly.
-
-### 15.2 Performance Results
+### 14.4 Performance Comparison
 
 | Workload | Cycles | Source | Notes |
 |----------|--------|--------|-------|
 | Standalone RTL, 4-sample MNIST | 17,052 | Verilator testbench | Bit-exact vs Python |
-| SoC accelerator, 4-sample MNIST | 95,306 | Chipyard `+verbose` | Real SoC via HellaCache DMA |
+| SoC accelerator, 16-sample MNIST | 344,876 | Chipyard `+verbose` | Real SoC via HellaCache DMA |
+| SoC accelerator, 16-sample Fashion-MNIST | 345,366 | Chipyard `+verbose` | Real SoC via HellaCache DMA |
+| SoC accelerator, 16-sample KMNIST | 345,356 | Chipyard `+verbose` | Real SoC via HellaCache DMA |
 | Scalar RISC-V software, 4 samples | N/A | — | Did not complete in 15-min sim |
 
 **CPU-versus-accelerator speedup:** Not measurable in this environment. The scalar CPU implementation with per-MAC DDR cache loads ran >15 minutes without completing. The SoC `rdcycle` CSR does not increment in this simulator configuration (verified). These are platform limitations documented honestly.
 
 **Instruction/DMA counts (FC1, one batch group):** 4 CFG + 16 LD (8W+8A) + 16 EXEC + 16 READ RoCC commands; 784 weight words + 784 activation words DMA transferred.
 
-### 15.3 Synthesis Results (Yosys, Generic CMOS)
+---
+
+## 15. Yosys Synthesis Methodology and Results
+
+### 15.1 Script (`synth/yosys_synth.tcl`)
+
+1. `yosys -import` + `read_verilog -sv` on all 5 RTL sources
+2. `synth -top rocc_ai_accel`
+3. Technology mapping: `abc -g cmos` (generic CMOS; Sky130 Liberty via `abc -liberty` if `SKY130_LIB` set)
+4. `opt_clean -purge`, `stat` (tee'd to `synth/build/synth_stat.rpt`)
+5. `write_verilog -noattr` netlist + `write_json`
+
+### 15.2 Command
+
+```bash
+yosys -c synth/yosys_synth.tcl
+```
+
+**Result:** PASS (exit 0), 0 errors, 0 inferred latches.
+
+### 15.3 Synthesis Results (Generic CMOS)
 
 | Metric | Value |
 |--------|-------|
@@ -493,36 +509,18 @@ Hardware predictions match the quantized Python reference exactly for all three 
 
 **Note:** 54,915 is a generic Yosys synthesis cell count using generic CMOS standard cells, **not** a Sky130 standard-cell area result. Sky130/OpenLane physical design was not performed (missing PDK/toolchain).
 
----
-
-## 16. Yosys Synthesis Methodology and Results
-
-### 16.1 Script (`synth/yosys_synth.tcl`)
-
-1. `yosys -import` + `read_verilog -sv` on all 5 RTL sources
-2. `synth -top rocc_ai_accel`
-3. Technology mapping: `abc -g cmos` (generic CMOS; Sky130 Liberty via `abc -liberty` if `SKY130_LIB` set)
-4. `opt_clean -purge`, `stat` (tee'd to `synth/build/synth_stat.rpt`)
-5. `write_verilog -noattr` netlist + `write_json`
-
-### 16.2 Command
-
-```bash
-yosys -c synth/yosys_synth.tcl
-```
-
-**Result:** PASS (exit 0), 0 errors, 0 inferred latches.
-
-### 16.3 Physical Design Status
+### 15.4 Physical Design Status
 
 Sky130/OpenLane physical design was **not performed**:
 - OpenLane executable: not installed
 - Sky130 PDK/Liberty: `SKY130_LIB` and `PDK_ROOT` unset
 - Documented in `docs/yosys_ppa_report.md` with completion path
 
+Generic synthesis is not equivalent to physical design; area, timing, power, DRC, LVS, and GDSII results are not available.
+
 ---
 
-## 17. Comparison with Base Paper
+## 16. Comparison with Base Paper
 
 A detailed comparison table is in `docs/research_novelty.md`. Summary:
 
@@ -541,7 +539,7 @@ Novelty is claimed only for implemented, measured extensions — not for feature
 
 ---
 
-## 18. Novelty and Actual Implemented Contributions
+## 17. Novelty and Actual Implemented Contributions
 
 **Implemented extensions (novelty claimed):**
 1. RoCC custom-0 instruction interface and Rocket Chip RV32 SoC integration
@@ -559,51 +557,45 @@ Novelty is claimed only for implemented, measured extensions — not for feature
 
 ---
 
-## 19. Limitations
+## 18. Limitations
 
 1. **Sky130/OpenLane physical design:** Not performed (missing PDK/toolchain). Yosys generic CMOS synthesis only.
 2. **CPU-versus-accelerator speedup:** Not measurable. Scalar CPU simulation too slow; `rdcycle` non-functional in this simulator.
 3. **Hardware accuracy dataset size:** 16 MNIST images (SoC simulation time constraints).
 4. **Dynamic cache replay/nack:** Not demonstrated (Chipyard SimpleHellaCacheIF harness limitation).
 5. **Common-shift quantization:** Approximation of per-output scales; may not exactly reproduce float results.
-6. **Fashion-MNIST/KMNIST SoC execution:** RTL-verified only; not yet run through full SoC due to simulation time.
+
+Fashion-MNIST and KMNIST **were** executed through the full SoC (see Section 14.3) — hardware accuracy 100.00% and 81.25% respectively on 16 images each. They are not RTL-only results.
 
 ---
 
-## 20. Future Scope
+## 19. Future Scope
 
 1. Complete Sky130/OpenLane physical design (area, timing, power, DRC, LVS).
 2. Measure CPU-versus-accelerator cycle comparison with working `rdcycle`.
 3. Extend hardware accuracy to full 1,000-image MNIST subset.
-4. Run Fashion-MNIST and KMNIST through the full SoC.
+4. Run Fashion-MNIST and KMNIST through the full SoC at larger sample counts.
 5. Add dynamic cache replay/nack verification.
 6. Explore per-output-scale quantization (requires RTL changes).
 7. Integrate SRAM macro for scratchpad (reduce flip-flop area).
 
 ---
 
-## 21. Conclusion
+## 20. Conclusion
 
 This project demonstrates a complete, working RISC-V RoCC AI coprocessor integrated into an RV32 Rocket Chip SoC, executing real TinyML networks with measured hardware accuracy (MNIST: 93.75%, Fashion-MNIST: 100.00%, KMNIST: 81.25% on 16 images each), all matching the quantized Python references exactly. The design is open-source, reproducible, and documented, with Yosys synthesis results and a clear path to Sky130/OpenLane physical design. The accelerator supports multiple TinyML workloads (MNIST, Fashion-MNIST, KMNIST) without hardware changes, demonstrating the flexibility of the tightly coupled RoCC architecture.
 
 ---
 
-## 22. References
+## 21. References
 
 [1] Base paper (2025 IEEE TVLSI) — title/authors verified from the paper itself (see `docs/research_novelty.md`).
-
 [2] RISC-V Instruction Set Manual, Volume I: Unprivileged ISA, Document Version 20191213.
-
 [3] Chipyard 1.15.0 Documentation — https://github.com/ucb-bar/chipyard
-
 [4] Rocket Chip Generator — https://github.com/chipsalliance/rocket-chip
-
 [5] Verilator — https://verilator.org/
-
 [6] Yosys Open Synthesis Suite — https://yosyshq.net/yosys/
-
 [7] PyTorch — https://pytorch.org/
-
 [8] TorchVision — https://pytorch.org/vision/
 
 ---
@@ -655,13 +647,3 @@ cd $HOME/src/chipyard-1.15.0/sims/verilator
 ./simulator-chipyard.harness-chipyard.RoCCAIAccelRV32Config \
     +permissive +loadmem=/path/to/mnist.elf +permissive-off /path/to/mnist.elf </dev/null
 ```
-
-## Appendix C: Git Status
-
-**Branch:** `hw/sprint1-rtl-bringup` (not switched)  
-**Commit:** `5da4b10` (HEAD, not reset/cleaned/stashed)  
-**Commits or pushes:** None made  
-**Modified tracked files:** 8 (`.gitignore`, `README.md`, `docs/architecture.md`, `rtl/post_process.sv`, `rtl/rocc_ai_accel.sv`, `sim/Makefile`, `sw/baremetal/rocc.h`, `tb/tb_rocc_ai_accel.cpp`)  
-**New untracked files:** 20+ (docs, firmware, model scripts, exports, testbench headers)
-
-Generated build products and model artifacts are kept out of Git per `.gitignore`.

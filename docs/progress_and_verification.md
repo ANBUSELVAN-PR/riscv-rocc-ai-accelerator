@@ -48,7 +48,7 @@
 
 ## Priority 3 — standalone RTL verification: EXPANDED + PASSING
 
-- Tests 8-12 added to `tb/tb_ai_accel.cpp` (invalid funct3, num_words=0, saturation, backpressure, clear_acc accumulation).
+- Tests 8-12 added to `tb/tb_rocc_ai_accel.cpp` (invalid funct3, num_words=0, saturation, backpressure, clear_acc accumulation).
 - Testbench parameterized with `DATASET` macro (0=MNIST, 1=FMNIST, 2=KMNIST).
 - `make -C sim sim` — PASS (all 12 tests, exit 0).
 - `make -C sim sim-fmnist` — PASS (exit 0).
@@ -64,16 +64,17 @@
   - ~21,550 cycles/sample for all datasets (same architecture/data sizes).
 - Scalar RISC-V CPU software: **not measurable** — scalar code with per-MAC DDR cache loads ran >15 min of sim without completing. Documented honestly as platform limitation.
 - SoC `rdcycle` CSR does NOT increment in this simulator (verified) — on-chip cycle measurement impossible.
-- Cycle counts are nearly identical across datasets because the architecture, data sizes, and tile counts are the same (784→16→10, 4×196 FC1 tiles, 3 FC2 groups).
+- Cycle counts are nearly identical across datasets because the architecture, data sizes, and tile counts are the same (784->16->10, 4x196 FC1 tiles, 3 FC2 groups).
 
 ## Priority 5 — Yosys synthesis: DONE
 
-- `docs/yosys_ppa_report.md`. Total hierarchy: 54,915 cells, 94,189 wires, 0 latches. mac_pe=1,111 (×16), scratchpad_mem=33,734 (flip-flop SRAM), post_process=1,895, top glue=1,510.
+- `docs/yosys_ppa_report.md`. Total hierarchy: 54,915 cells, 94,189 wires, 0 latches. mac_pe=1,111 (x16), scratchpad_mem=33,734 (flip-flop SRAM), post_process=1,895, top glue=1,510.
 - Sky130/OpenLane: blocked (no OpenLane/Sky130 in env); documented with completion path.
 
 ## Priority 6 — Base-paper comparison + novelty: DONE
 
 - `docs/research_novelty.md` — inherited vs. implemented comparison table, honest novelty statement.
+- CPU-versus-accelerator cycle comparison NOT completed (documented limitation, not claimed).
 
 ## Priority 7 — Documentation: COMPLETE
 
